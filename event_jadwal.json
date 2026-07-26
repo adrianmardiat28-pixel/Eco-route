@@ -1,0 +1,32 @@
+[
+  {
+    "tanggal": "2026-07-22",
+    "jam": "09:00",
+    "nama": "Pekan Raya Jakarta",
+    "lokasi": "Pekan Raya Jakarta (Jakarta Barat)",
+    "lat": -6.1683,
+    "lng": 106.7588,
+    "pengunjung": 100000,
+    "wilayah": "Jakarta Barat",
+    "volume_ton": 335.4,
+    "truk": 42,
+    "sumber": "simulator",
+    "id": "8b984d7f-8f17-4ed4-9e12-f2651b2f6be5",
+    "status": "scheduled"
+  },
+  {
+    "tanggal": "2026-07-22",
+    "jam": "09:00",
+    "nama": "Pekan Raya Jakarta",
+    "lokasi": "Pekan Raya Jakarta (Jakarta Selatan)",
+    "lat": -6.2615,
+    "lng": 106.8106,
+    "pengunjung": 100000,
+    "wilayah": "Jakarta Selatan",
+    "volume_ton": 337.0,
+    "truk": 43,
+    "sumber": "simulator",
+    "id": "7cca0009-7da7-43b5-80cb-5c2fd0d4ff34",
+    "status": "scheduled"
+  }
+]
