@@ -403,3 +403,39 @@ def test_multi_evidence_answer_from_evidence():
     assert "cuaca" in result.answer.lower()
     assert isinstance(result.reasoning_steps, list)
     assert len(result.reasoning_steps) > 0
+
+
+# ============================================================
+# CONCLUSION TEXT
+# ============================================================
+
+def test_answers_never_contain_english_filler_sentence():
+
+    engine = ReasoningEngine()
+
+    evidence = EvidencePackage(
+        items=[
+            EvidenceItem(
+                content="XGBoost adalah algoritma boosting.",
+                source="kb",
+            )
+        ]
+    )
+
+    for reasoning_type in (
+        ReasoningType.GENERAL,
+        ReasoningType.DEFINITION,
+        ReasoningType.COMPARISON,
+        ReasoningType.MULTI_EVIDENCE,
+    ):
+        context = ReasoningContext(
+            question="Apa itu XGBoost?"
+        )
+
+        result = engine.reason(
+            context=context,
+            evidence_package=evidence,
+            reasoning_type=reasoning_type,
+        )
+
+        assert "This conclusion" not in result.answer

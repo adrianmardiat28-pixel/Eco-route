@@ -346,43 +346,6 @@ def evaluate_knowledge_sufficiency(
     )
 
     # =====================================================
-    # Strong FAQ Match
-    # =====================================================
-
-    if (
-        faq_matched
-        and valid_local_answer
-        and not requires_synthesis
-        and not complex_question
-    ):
-        confidence = max(
-            confidence,
-            85,
-        )
-
-        return {
-            "is_sufficient": True,
-            "decision": "local",
-            "confidence": min(
-                confidence,
-                100,
-            ),
-            "reasons": [
-                (
-                    "Jawaban yang sesuai ditemukan "
-                    "di FAQ Knowledge Base."
-                ),
-                (
-                    "Informasi lokal sudah cukup untuk "
-                    "menjawab pertanyaan."
-                ),
-            ],
-            "top_score": top_score,
-            "score_gap": score_gap,
-            "confidence_scope": "local_knowledge",
-        }
-
-    # =====================================================
     # Build User-Friendly Reasons
     # =====================================================
 
@@ -444,44 +407,29 @@ def evaluate_knowledge_sufficiency(
         )
 
     # =====================================================
-    # Decision
+    # Decision — always defer to Groq for anything in-domain
     # =====================================================
 
-    local_is_enough = (
-        top_score >= MIN_TOP_SCORE
-        and valid_local_answer
-        and not complex_question
-        and not requires_synthesis
+    decision = "llm"
+
+    # Confidence menunjukkan keyakinan terhadap jawaban
+    # lokal. Karena selalu memerlukan LLM, nilainya tidak
+    # boleh tampil terlalu tinggi.
+    confidence = min(
+        confidence,
+        MAX_LLM_FALLBACK_CONFIDENCE,
     )
 
-    if local_is_enough:
-        decision = "local"
-
-        confidence = max(
-            confidence,
-            70,
+    reasons.append(
+        (
+            "Sistem menggunakan LLM untuk menyusun jawaban "
+            "akhir agar jawaban langsung relevan dengan "
+            "pertanyaan."
         )
-
-    else:
-        decision = "llm"
-
-        # Confidence menunjukkan keyakinan terhadap jawaban
-        # lokal. Karena masih memerlukan LLM, nilainya tidak
-        # boleh tampil terlalu tinggi.
-        confidence = min(
-            confidence,
-            MAX_LLM_FALLBACK_CONFIDENCE,
-        )
-
-        reasons.append(
-            (
-                "Sistem memilih bantuan LLM untuk "
-                "menyusun jawaban yang lebih lengkap."
-            )
-        )
+    )
 
     return {
-        "is_sufficient": local_is_enough,
+        "is_sufficient": False,
         "decision": decision,
         "confidence": confidence,
         "reasons": reasons,

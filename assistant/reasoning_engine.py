@@ -769,30 +769,16 @@ class ReasoningEngine:
         evidence_count: int,
     ) -> str:
         """
-        Append a reasoning conclusion.
+        Finalize the answer body.
+
+        Evidence coverage is surfaced structurally via the
+        explainability snapshot (see explainability_builder.py)
+        instead of being appended as inline text here.
         """
 
-        body = body.strip()
-
-        if evidence_count == 0:
-            conclusion = (
-                " This conclusion is generated without supporting evidence. "
-                )
-
-        elif evidence_count == 1:
-            conclusion = (
-                " This conclusion is supported by one piece of evidence. "
-                )
-
-        else :
-            conclusion = (
-                f" This conclusion is supported by "
-                f"{evidence_count} pieces of evidence."
-            )
-
         return self._ensure_terminal_punctuation(
-            body
-        ) + conclusion
+            body.strip()
+        )
 
     # ==========================================================
     # UTILITIES
