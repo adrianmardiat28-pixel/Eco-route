@@ -3,6 +3,9 @@ import streamlit as st
 from assistant.assistant import EcoRouteAssistant
 
 
+EXPLAINABILITY_UNAVAILABLE = {"status": "unavailable"}
+
+
 # =========================================================
 # Page Header
 # =========================================================
@@ -92,6 +95,10 @@ def normalize_result(result):
                 "sufficiency_reasons",
                 [],
             ),
+            "explainability": result.get(
+                "explainability",
+                EXPLAINABILITY_UNAVAILABLE,
+            ),
         }
 
     if isinstance(result, str):
@@ -107,6 +114,7 @@ def normalize_result(result):
             "ranking": [],
             "confidence": 0,
             "sufficiency_reasons": [],
+            "explainability": EXPLAINABILITY_UNAVAILABLE,
         }
 
     return {
@@ -124,7 +132,181 @@ def normalize_result(result):
         "ranking": [],
         "confidence": 0,
         "sufficiency_reasons": [],
+        "explainability": EXPLAINABILITY_UNAVAILABLE,
     }
+
+
+# =========================================================
+# Helper: Explainability Panel
+# =========================================================
+
+def render_explainability_panel(explainability):
+    """
+    Menampilkan snapshot explainability yang sudah aman untuk
+    ditampilkan (dibangun oleh ExplainabilityBuilder).
+    """
+
+    if (
+        not isinstance(explainability, dict)
+        or "reasoning_type" not in explainability
+    ):
+        st.caption(
+            "Explainability belum tersedia untuk jawaban ini."
+        )
+        return
+
+    reasoning_type_labels = {
+        "definition": "Definisi",
+        "comparison": "Perbandingan",
+        "cause_effect": "Sebab-Akibat",
+        "recommendation": "Rekomendasi",
+        "workflow": "Alur Kerja",
+        "multi_evidence": "Multi-Evidence",
+        "decision_justification": "Justifikasi Keputusan",
+        "general": "Umum",
+    }
+
+    selection_basis_labels = {
+        "language_rule": "Pola bahasa pada pertanyaan",
+        "response_type": "Jenis respons yang terdeteksi",
+        "intent": "Intent pertanyaan",
+        "fallback": "Strategi default",
+    }
+
+    reasoning_type = str(
+        explainability.get("reasoning_type", "general")
+    )
+
+    try:
+        confidence_percent = max(
+            0,
+            min(
+                100,
+                round(
+                    float(
+                        explainability.get("confidence", 0.0)
+                    )
+                    * 100
+                ),
+            ),
+        )
+    except (TypeError, ValueError):
+        confidence_percent = 0
+
+    selection_basis = str(
+        explainability.get("selection_basis", "fallback")
+    )
+
+    decision = explainability.get("decision")
+
+    col_1, col_2 = st.columns(2)
+
+    with col_1:
+        st.metric(
+            "Jenis Reasoning",
+            reasoning_type_labels.get(
+                reasoning_type,
+                reasoning_type,
+            ),
+        )
+
+    with col_2:
+        st.metric(
+            "Confidence Reasoning",
+            f"{confidence_percent}%",
+        )
+
+    st.markdown(
+        f"**Dasar Pemilihan Strategi:** "
+        f"{selection_basis_labels.get(selection_basis, selection_basis)}"
+    )
+
+    if decision:
+        st.markdown(
+            f"**Keputusan Sistem:** {decision}"
+        )
+
+    reasoning_summary = explainability.get(
+        "reasoning_summary",
+        [],
+    )
+
+    if reasoning_summary:
+        st.markdown("**Ringkasan Langkah Reasoning:**")
+
+        for index, step in enumerate(
+            reasoning_summary,
+            start=1,
+        ):
+            st.markdown(f"{index}. {step}")
+
+    evidence = explainability.get("evidence", {})
+
+    if (
+        isinstance(evidence, dict)
+        and evidence.get("total_evidence", 0)
+    ):
+        st.markdown("---")
+        st.markdown("**Cakupan Evidence:**")
+
+        col_3, col_4, col_5 = st.columns(3)
+
+        with col_3:
+            st.metric(
+                "Total Evidence",
+                evidence.get("total_evidence", 0),
+            )
+
+        with col_4:
+            st.metric(
+                "Confidence Evidence",
+                f"{round(evidence.get('overall_confidence', 0.0) * 100)}%",
+            )
+
+        with col_5:
+            st.metric(
+                "Coverage",
+                f"{round(evidence.get('coverage', 0.0) * 100)}%",
+            )
+
+        items = evidence.get("items", [])
+
+        if items:
+            st.markdown("**Rincian Evidence:**")
+
+            for item in items:
+                content = item.get("content", "")
+                source = item.get("source", "")
+
+                conflict_note = (
+                    " ⚠️ ada evidence lain yang bertentangan"
+                    if item.get("has_conflicts")
+                    else ""
+                )
+
+                st.markdown(
+                    f"- _{source}_: {content}{conflict_note}"
+                )
+
+    footer_parts = []
+
+    if explainability.get("live_data_status"):
+        footer_parts.append(
+            f"Live data: {explainability['live_data_status']}"
+        )
+
+    if explainability.get("memory_used"):
+        footer_parts.append(
+            "Menggunakan konteks percakapan sebelumnya"
+        )
+
+    if explainability.get("generated_at"):
+        footer_parts.append(
+            f"Dibuat: {explainability['generated_at']}"
+        )
+
+    if footer_parts:
+        st.caption(" • ".join(footer_parts))
 
 
 # =========================================================
@@ -189,6 +371,11 @@ def display_assistant_message(message):
     sources = message.get(
         "sources",
         [],
+    )
+
+    explainability = message.get(
+        "explainability",
+        EXPLAINABILITY_UNAVAILABLE,
     )
 
     # =====================================================
@@ -323,6 +510,17 @@ def display_assistant_message(message):
             for source in sources:
                 st.markdown(f"- {source}")
 
+    with st.expander(
+        "🔍 Detail Explainability",
+        expanded=False,
+    ):
+        st.caption(
+            "Penjelasan ringkas mengenai bagaimana sistem "
+            "menyusun jawaban ini."
+        )
+
+        render_explainability_panel(explainability)
+
 
 # =========================================================
 # Helper: Process Question
@@ -365,12 +563,12 @@ def process_question(question):
                     raw_result
                 )
 
-            except Exception as error:
+            except Exception:
                 result = {
                     "answer": (
                         "Maaf, terjadi kesalahan saat "
-                        "memproses pertanyaan.\n\n"
-                        f"**Detail:** `{error}`"
+                        "memproses pertanyaan. Silakan "
+                        "coba lagi."
                     ),
                     "intent": "error",
                     "response_type": "general",
@@ -382,6 +580,7 @@ def process_question(question):
                     "ranking": [],
                     "confidence": 0,
                     "sufficiency_reasons": [],
+                    "explainability": EXPLAINABILITY_UNAVAILABLE,
                 }
 
         assistant_message = {
@@ -429,6 +628,10 @@ def process_question(question):
             "sufficiency_reasons": result.get(
                 "sufficiency_reasons",
                 [],
+            ),
+            "explainability": result.get(
+                "explainability",
+                EXPLAINABILITY_UNAVAILABLE,
             ),
         }
 
