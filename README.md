@@ -14,6 +14,7 @@ Proyek ini menggunakan database SQLite untuk menyimpan event dan prediksi harian
 - **Simulator Event**: Halaman `simulator.py` untuk mensimulasikan dampak acara terhadap timbulan sampah.
 - **Rute Armada**: Halaman `map_route.py` menyediakan visualisasi rute armada dan alokasi pool.
 - **Asisten AI**: `chatbot.py` untuk interaksi berbasis teks dengan model AI internal.
+- **Explainable AI Panel**: setiap jawaban asisten menyertakan panel "🔍 Detail Explainability" yang menampilkan jenis reasoning, confidence, dasar pemilihan strategi, ringkasan langkah reasoning, dan cakupan evidence — dibangun dari `assistant/explainability_builder.py` dengan data yang sudah difilter aman untuk ditampilkan.
 
 ---
 
