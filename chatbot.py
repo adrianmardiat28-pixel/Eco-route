@@ -1,9 +1,21 @@
 import streamlit as st
 
 from assistant.assistant import EcoRouteAssistant
+from assistant.live_data.enums import LiveDataType
+from assistant.live_data.freshness import FreshnessPolicy
+from assistant.live_data.manager import LiveDataManager
+from assistant.live_data.providers import (
+    EventScheduleProvider,
+    FleetStatusProvider,
+)
 
 
 EXPLAINABILITY_UNAVAILABLE = {"status": "unavailable"}
+
+LIVE_DATA_TYPES = (
+    LiveDataType.SCHEDULED_EVENTS,
+    LiveDataType.FLEET_STATUS,
+)
 
 
 # =========================================================
@@ -22,7 +34,15 @@ st.caption(
 # Assistant Instance
 # =========================================================
 
-assistant = EcoRouteAssistant()
+assistant = EcoRouteAssistant(
+    live_data_manager=LiveDataManager(
+        providers=(
+            EventScheduleProvider(),
+            FleetStatusProvider(),
+        ),
+        freshness_policy=FreshnessPolicy(),
+    ),
+)
 
 
 # =========================================================
@@ -556,7 +576,8 @@ def process_question(question):
         ):
             try:
                 raw_result = assistant.ask(
-                    clean_question
+                    clean_question,
+                    live_data_types=LIVE_DATA_TYPES,
                 )
 
                 result = normalize_result(

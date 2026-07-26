@@ -13,6 +13,7 @@ class LiveDataType(str, Enum):
     WASTE_VOLUME = "waste_volume"
     ROUTE_STATUS = "route_status"
     OPERATIONAL_ALERT = "operational_alert"
+    SCHEDULED_EVENTS = "scheduled_events"
 
 
 class LiveDataStatus(str, Enum):

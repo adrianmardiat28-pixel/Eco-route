@@ -29,6 +29,9 @@ _DEFAULT_THRESHOLDS = {
     LiveDataType.WASTE_VOLUME: (
         timedelta(minutes=60)
     ),
+    LiveDataType.SCHEDULED_EVENTS: (
+        timedelta(hours=24)
+    ),
 }
 
 

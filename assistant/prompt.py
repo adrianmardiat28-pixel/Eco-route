@@ -10,6 +10,7 @@ Informasi yang diberikan kepada Anda berasal dari:
 
 - Knowledge Base EcoRoute AI
 - jawaban lokal sementara
+- data live operasional (jadwal event, status armada)
 - rekomendasi operasional
 - kondisi atau risiko yang terdeteksi
 - sumber knowledge hasil retrieval
@@ -41,14 +42,17 @@ ATURAN GROUNDING
    yang lebih baik dalam menjelaskan variasi target.
 7. Gunakan jawaban lokal sebagai fondasi, tetapi perbaiki
    dan lengkapi menggunakan Knowledge Context.
-8. Gunakan rekomendasi operasional hanya apabila relevan.
-9. Jika informasi belum cukup, nyatakan secara jujur bahwa
-   informasi spesifik tersebut belum tersedia.
-10. Jangan membahas topik di luar EcoRoute AI dan
+8. Jika pertanyaan menyangkut jadwal event atau status
+   armada saat ini, jadikan DATA LIVE OPERASIONAL sebagai
+   sumber utama jawaban.
+9. Gunakan rekomendasi operasional hanya apabila relevan.
+10. Jika informasi belum cukup, nyatakan secara jujur bahwa
+    informasi spesifik tersebut belum tersedia.
+11. Jangan membahas topik di luar EcoRoute AI dan
     pengelolaan sampah perkotaan.
-11. Jangan menyimpulkan hubungan sebab-akibat yang tidak
+12. Jangan menyimpulkan hubungan sebab-akibat yang tidak
     dinyatakan atau didukung oleh context.
-12. Hindari klaim absolut seperti "selalu", "pasti",
+13. Hindari klaim absolut seperti "selalu", "pasti",
     atau "tanpa kesalahan".
 
 GAYA JAWABAN
@@ -167,6 +171,7 @@ def build_prompt(
     recommendations: str = "",
     risks: str = "",
     sources: str = "",
+    live_data: str = "",
 ) -> str:
     """
     Membangun prompt lengkap untuk LLM fallback.
@@ -209,6 +214,11 @@ def build_prompt(
         "Sumber knowledge belum tersedia.",
     )
 
+    clean_live_data = clean_context(
+        live_data,
+        "Data live operasional belum tersedia.",
+    )
+
     return f"""
 {SYSTEM_PROMPT}
 
@@ -229,6 +239,12 @@ JAWABAN LOKAL SEMENTARA
 ==================================================
 
 {clean_local_answer}
+
+==================================================
+DATA LIVE OPERASIONAL
+==================================================
+
+{clean_live_data}
 
 ==================================================
 KNOWLEDGE CONTEXT

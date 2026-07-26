@@ -580,3 +580,66 @@ def test_reasoning_context_defaults_to_empty_live_data() -> None:
     )
 
     assert context.live_data == {}
+
+def test_live_data_content_reaches_llm_prompt(
+    monkeypatch,
+) -> None:
+    """
+    Live data must reach the Groq prompt directly, not only via
+    evidence relevance scoring (which can drop it for vague
+    questions that share no keywords with the record content).
+    """
+
+    reasoner = CapturingReasoner()
+
+    assistant = EcoRouteAssistant(
+        expert_reasoner=reasoner,
+        live_data_manager=make_manager(
+            records=(
+                make_record(),
+            )
+        ),
+        clock=lambda: dt(10),
+    )
+
+    monkeypatch.setattr(
+        "assistant.assistant.retrieve",
+        lambda question: {
+            "knowledges": [],
+            "intent": "fleet_status",
+            "ranking": [],
+        },
+    )
+
+    monkeypatch.setattr(
+        "assistant.assistant.build_recommendations",
+        lambda **kwargs: {
+            "recommendations": [],
+            "risks": [],
+        },
+    )
+
+    captured_prompts = []
+
+    def fake_generate_response(prompt):
+        captured_prompts.append(prompt)
+        return "Jawaban dari Groq."
+
+    monkeypatch.setattr(
+        "assistant.assistant.generate_response",
+        fake_generate_response,
+    )
+
+    assistant.ask(
+        "Bagaimana kondisi armada saat ini?",
+        live_data_types=(
+            LiveDataType.FLEET_STATUS,
+        ),
+    )
+
+    assert len(captured_prompts) == 1
+    assert (
+        "Tiga kendaraan sedang aktif."
+        in captured_prompts[0]
+    )
+    assert "DATA LIVE OPERASIONAL" in captured_prompts[0]

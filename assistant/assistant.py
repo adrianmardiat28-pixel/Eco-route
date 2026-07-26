@@ -565,6 +565,7 @@ class EcoRouteAssistant:
                     "answer",
                     "",
                 ),
+                live_data=live_data_context,
             )
 
             llm_answer = str(
@@ -1342,6 +1343,7 @@ class EcoRouteAssistant:
         recommendations: list[str],
         risks: list[str],
         local_answer: str,
+        live_data: dict[str, Any],
     ) -> str:
         """
         Menyusun prompt untuk LLM fallback.
@@ -1354,6 +1356,7 @@ class EcoRouteAssistant:
         - pertanyaan pengguna,
         - hasil ExpertReasoner,
         - knowledge hasil retrieval,
+        - data live operasional,
         - rekomendasi operasional,
         - risiko,
         - sumber knowledge.
@@ -1406,6 +1409,12 @@ class EcoRouteAssistant:
                 "belum tersedia."
             )
 
+        live_data_context = (
+            self._build_live_data_context(
+                live_data
+            )
+        )
+
         return build_prompt(
             user_question=question,
             response_type=(
@@ -1423,7 +1432,45 @@ class EcoRouteAssistant:
             ),
             risks=risk_context,
             sources=source_context,
+            live_data=live_data_context,
         )
+
+    def _build_live_data_context(
+        self,
+        live_data: dict[str, Any],
+    ) -> str:
+        """
+        Mengubah live-data records menjadi teks terstruktur.
+
+        Method ini sengaja tidak melalui evidence relevance
+        scoring: live data harus selalu sampai ke LLM apa adanya,
+        karena pertanyaan yang menanyakannya (mis. "ada event apa
+        bulan ini") sering tidak berbagi kata kunci dengan isi
+        record itu sendiri.
+        """
+
+        if not isinstance(live_data, dict):
+            return ""
+
+        records = live_data.get("records", [])
+
+        if not isinstance(records, list):
+            return ""
+
+        lines: list[str] = []
+
+        for record in records:
+            if not isinstance(record, dict):
+                continue
+
+            content = str(
+                record.get("content", "")
+            ).strip()
+
+            if content:
+                lines.append(f"- {content}")
+
+        return "\n".join(lines)
 
     def _build_knowledge_context(
         self,
