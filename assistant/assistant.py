@@ -7,6 +7,9 @@ from typing import Any
 from uuid import uuid4
 
 from assistant.expert_reasoner import ExpertReasoner
+from assistant.explainability_builder import (
+    build_explainability_snapshot,
+)
 from assistant.knowledge_sufficiency import (
     evaluate_knowledge_sufficiency,
 )
@@ -197,7 +200,7 @@ class EcoRouteAssistant:
             and self._live_data_context_builder
             is not None
     )
-
+    
     @property
     def expert_reasoner(
         self,
@@ -219,7 +222,7 @@ class EcoRouteAssistant:
         ] = (),
         location_id: str | None = None,
     ) -> dict[str, Any]:
-
+        
         """
         Memproses satu pertanyaan pengguna.
 
@@ -236,7 +239,7 @@ class EcoRouteAssistant:
         """
 
         clean_question = str(
-            question
+            question or ""
         ).strip()
 
         if not clean_question:
@@ -494,6 +497,12 @@ class EcoRouteAssistant:
                 if str(reason).strip()
             ]
 
+            explainability = self._build_explainability(
+                reasoning_context=reasoning_context,
+                sufficiency_result=sufficiency_result,
+                confidence=confidence,
+            )
+
             # =====================================================
             # 6. Out-of-Domain Response
             # =====================================================
@@ -505,6 +514,7 @@ class EcoRouteAssistant:
                         sufficiency_reasons=(
                             sufficiency_reasons
                         ),
+                        explainability=explainability,
                     )
                 )
 
@@ -512,7 +522,7 @@ class EcoRouteAssistant:
                     response=response,
                     conversation_id=conversation_id,
                 )
-
+                
 
             # =====================================================
             # 7. Local Expert Response
@@ -530,6 +540,7 @@ class EcoRouteAssistant:
                     sufficiency_reasons=(
                         sufficiency_reasons
                     ),
+                    explainability=explainability,
                 )
 
                 return self._finalize_response(
@@ -584,6 +595,7 @@ class EcoRouteAssistant:
                 sufficiency_reasons=(
                     sufficiency_reasons
                 ),
+                explainability=explainability,
             )
 
             return self._finalize_response(
@@ -806,6 +818,9 @@ class EcoRouteAssistant:
             "answer_mode": "empty",
             "confidence": 0.0,
             "sufficiency_reasons": [],
+            "explainability": (
+                self._build_explainability_fallback()
+            ),
         }
     def _prepare_live_data_context(
         self,
@@ -1109,10 +1124,56 @@ class EcoRouteAssistant:
 
         return confidence
 
+    def _build_explainability(
+        self,
+        *,
+        reasoning_context: ReasoningContext,
+        sufficiency_result: dict[str, Any],
+        confidence: float,
+    ) -> dict[str, Any]:
+        """
+        Build a safe explainability snapshot for the current turn.
+
+        `confidence` is the already-resolved, sufficiency-derived
+        value used for `response["confidence"]` elsewhere: passing it
+        through keeps the panel's "reasoning confidence" consistent
+        with what the rest of the response already shows, instead of
+        `ReasoningResult.confidence`, which is always 0.0 (see
+        `_build_reasoning_context`).
+
+        Explainability must never cause the main answer to fail: any
+        failure while building the snapshot (including a stale or
+        mocked expert_reasoner without a usable trace) falls back to
+        a minimal, safe placeholder instead of raising.
+        """
+
+        try:
+            snapshot = build_explainability_snapshot(
+                self._expert_reasoner.last_trace,
+                context=reasoning_context,
+                sufficiency=sufficiency_result,
+                confidence=confidence,
+            )
+
+            return snapshot.to_dict()
+
+        except Exception:
+            return self._build_explainability_fallback()
+
+    def _build_explainability_fallback(self) -> dict[str, Any]:
+        """
+        Safe placeholder used whenever a real explainability
+        snapshot isn't available. Deliberately contains no error
+        text or internal detail.
+        """
+
+        return {"status": "unavailable"}
+
     def _build_out_of_domain_response(
         self,
         ranking: list,
         sufficiency_reasons: list[str],
+        explainability: dict[str, Any],
     ) -> dict[str, Any]:
         """
         Response ketika pertanyaan
@@ -1140,6 +1201,7 @@ class EcoRouteAssistant:
             "sufficiency_reasons": (
                 sufficiency_reasons
             ),
+            "explainability": explainability,
         }
 
     def _build_expert_response(
@@ -1152,6 +1214,7 @@ class EcoRouteAssistant:
         ranking: list,
         confidence: float,
         sufficiency_reasons: list[str],
+        explainability: dict[str, Any],
     ) -> dict[str, Any]:
         """
         Response ketika jawaban
@@ -1186,6 +1249,7 @@ class EcoRouteAssistant:
             "sufficiency_reasons": (
                 sufficiency_reasons
             ),
+            "explainability": explainability,
         }
 
     def _build_llm_response(
@@ -1199,6 +1263,7 @@ class EcoRouteAssistant:
         ranking: list,
         confidence: float,
         sufficiency_reasons: list[str],
+        explainability: dict[str, Any],
     ) -> dict[str, Any]:
         """
         Response ketika menggunakan
@@ -1233,6 +1298,7 @@ class EcoRouteAssistant:
             "sufficiency_reasons": (
                 sufficiency_reasons
             ),
+            "explainability": explainability,
         }
 
     def _build_error_response(
@@ -1260,6 +1326,9 @@ class EcoRouteAssistant:
             "answer_mode": "error",
             "confidence": 0.0,
             "sufficiency_reasons": [],
+            "explainability": (
+                self._build_explainability_fallback()
+            ),
         }
         # ==========================================================
     # LLM Prompt Builder

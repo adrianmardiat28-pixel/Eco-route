@@ -53,6 +53,9 @@ def test_empty_question_returns_empty_response(
     assert result["intent"] == "general"
     assert result["confidence"] == 0.0
     assert result["sources"] == []
+    assert result["explainability"] == {
+        "status": "unavailable",
+    }
 
     expert_reasoner.reason.assert_not_called()
 
@@ -120,6 +123,9 @@ def test_local_response_uses_expert_reasoner(
         "Optimasi Armada",
     ]
     assert result["reasoning_type"] == "definition"
+    assert result["explainability"] == {
+        "status": "unavailable",
+    }
 
     expert_reasoner.reason.assert_called_once()
 
@@ -179,6 +185,9 @@ def test_out_of_domain_response(
     assert result["answer_mode"] == "out_of_domain"
     assert result["intent"] == "out_of_domain"
     assert result["confidence"] == 0.0
+    assert result["explainability"] == {
+        "status": "unavailable",
+    }
 
 
 @patch(
@@ -245,6 +254,9 @@ def test_llm_fallback_response(
         "Jawaban sintesis dari LLM."
     )
     assert result["confidence"] == pytest.approx(0.45)
+    assert result["explainability"] == {
+        "status": "unavailable",
+    }
 
     mock_generate_response.assert_called_once()
 
@@ -272,6 +284,9 @@ def test_exception_returns_error_response(
     assert result["intent"] == "error"
     assert result["confidence"] == 0.0
     assert "Retrieval gagal" in result["answer"]
+    assert result["explainability"] == {
+        "status": "unavailable",
+    }
 
 
 def test_confidence_is_clamped(
@@ -285,3 +300,26 @@ def test_confidence_is_clamped(
     assert assistant._normalize_confidence(0.5) == 0.5
     assert assistant._normalize_confidence(4) == 1.0
     assert assistant._normalize_confidence("invalid") == 0.0
+
+
+def test_explainability_snapshot_is_attached_for_real_reasoning() -> None:
+    """
+    Using a real ExpertReasoner (no mocks) proves the builder is
+    correctly wired end-to-end, not just safely falling back.
+    """
+
+    assistant = EcoRouteAssistant()
+
+    result = assistant.ask("Apa itu XGBoost?")
+
+    explainability = result["explainability"]
+
+    assert "status" not in explainability
+    assert isinstance(explainability["reasoning_type"], str)
+    assert explainability["reasoning_type"] != ""
+
+    # The panel's confidence must match what the rest of the response
+    # already shows, not the always-0.0 ReasoningResult.confidence.
+    assert explainability["confidence"] == pytest.approx(
+        result["confidence"]
+    )
