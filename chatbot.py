@@ -7,6 +7,7 @@ from assistant.live_data.manager import LiveDataManager
 from assistant.live_data.providers import (
     EventScheduleProvider,
     FleetStatusProvider,
+    WasteVolumePredictionProvider,
 )
 
 
@@ -15,6 +16,7 @@ EXPLAINABILITY_UNAVAILABLE = {"status": "unavailable"}
 LIVE_DATA_TYPES = (
     LiveDataType.SCHEDULED_EVENTS,
     LiveDataType.FLEET_STATUS,
+    LiveDataType.WASTE_VOLUME,
 )
 
 
@@ -39,6 +41,7 @@ assistant = EcoRouteAssistant(
         providers=(
             EventScheduleProvider(),
             FleetStatusProvider(),
+            WasteVolumePredictionProvider(),
         ),
         freshness_policy=FreshnessPolicy(),
     ),

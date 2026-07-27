@@ -4,7 +4,11 @@ from copy import deepcopy
 from datetime import datetime, timedelta, timezone
 
 import pytest
+import event_store
 
+from assistant.live_data.providers import (
+    WasteVolumePredictionProvider,
+)
 from assistant.assistant import EcoRouteAssistant
 from assistant.live_data.context_builder import (
     LiveDataContextBuilder,
@@ -643,3 +647,89 @@ def test_live_data_content_reaches_llm_prompt(
         in captured_prompts[0]
     )
     assert "DATA LIVE OPERASIONAL" in captured_prompts[0]
+
+def test_waste_prediction_reaches_reasoning_context(
+    monkeypatch,
+) -> None:
+    reasoner = CapturingReasoner()
+
+    monkeypatch.setattr(
+        event_store,
+        "events_by_date",
+        lambda tanggal: [],
+    )
+
+    monkeypatch.setattr(
+        "assistant.live_data.providers."
+        "predict_waste_volume",
+        lambda input_data, model_type="ensemble": {
+            "predicted_volume_kg": 112600.0,
+            "predicted_volume_tons": 112.6,
+            "is_anomaly_input": False,
+            "model_used": model_type,
+        },
+    )
+
+    manager = LiveDataManager(
+        providers=(
+            WasteVolumePredictionProvider(),
+        ),
+        freshness_policy=FreshnessPolicy(),
+    )
+
+    assistant = EcoRouteAssistant(
+        expert_reasoner=reasoner,
+        live_data_manager=manager,
+        clock=lambda: dt(10),
+    )
+
+    monkeypatch.setattr(
+        "assistant.assistant.retrieve",
+        lambda question: {
+            "knowledges": [],
+            "intent": "prediction",
+            "ranking": [],
+        },
+    )
+
+    monkeypatch.setattr(
+        "assistant.assistant.build_recommendations",
+        lambda **kwargs: {
+            "recommendations": [],
+            "risks": [],
+        },
+    )
+
+    monkeypatch.setattr(
+        "assistant.assistant."
+        "evaluate_knowledge_sufficiency",
+        lambda **kwargs: {
+            "decision": "local",
+            "reasons": [],
+        },
+    )
+
+    assistant.ask(
+        (
+            "Prediksi volume sampah "
+            "Jakarta Selatan besok."
+        ),
+        live_data_types=(
+            LiveDataType.WASTE_VOLUME,
+        ),
+    )
+
+    assert reasoner.context is not None
+
+    records = reasoner.context.live_data[
+        "records"
+    ]
+
+    assert len(records) == 1
+    assert records[0]["data_type"] == (
+        "waste_volume"
+    )
+    assert "112.6" in records[0]["content"]
+    assert "Jakarta Selatan" in (
+        records[0]["content"]
+    )
