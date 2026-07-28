@@ -412,6 +412,18 @@ class WasteVolumePredictionProvider:
                 trips_per_truck=1,
             )
         )
+
+        if fleet_requirement["is_sufficient"]:
+            fleet_summary = (
+                f"Armada mencukupi dengan surplus "
+                f"{fleet_requirement['surplus']} truk."
+            )
+        else:
+            fleet_summary = (
+                f"Armada belum mencukupi dengan kekurangan "
+                f"{fleet_requirement['shortage']} truk."
+            )
+
         content = (
             f"Prediksi volume sampah {wilayah} "
             f"untuk {prediction_date.isoformat()} "
@@ -423,13 +435,7 @@ class WasteVolumePredictionProvider:
             f"truk. "
             f"Tersedia {fleet_requirement['ready_trucks']} "
             f"truk siap operasi. "
-            f"{'Armada mencukupi dengan surplus '
-                    + str(fleet_requirement['surplus'])
-                    + ' truk.'
-                    if fleet_requirement['is_sufficient']
-                    else 'Armada belum mencukupi dengan kekurangan '
-                    + str(fleet_requirement['shortage'])
-                    + ' truk.'} "
+            f"{fleet_summary} "
             f"Prediksi menggunakan asumsi cuaca "
             f"terkontrol. "
             f"Input model "
